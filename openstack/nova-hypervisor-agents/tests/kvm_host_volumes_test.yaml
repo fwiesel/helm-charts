@@ -1,0 +1,112 @@
+# The Garden Linux 2150 workers carry a read-only /usr where /usr/share/qemu
+# does not exist until the pod's own activate-sci-sysext init container merges
+# the systemd-sysext. kubelet prepares all pod volumes before any init
+# container runs, so a hostPath volume under /usr makes a fresh node fail with
+# `MountVolume.SetUp failed ... read-only file system`. Nothing in the chart
+# reads /usr/share/qemu, so the volume must disappear, and /var/lib/libvirt
+# must be creatable instead of required.
+suite: compute-kvm DaemonSet host volumes survive a fresh node
+templates:
+  - templates/*.yaml
+values:
+  - ../ci/test-values.yaml
+set:
+  availability_zone: test-az
+tests:
+  # helm-unittest 0.8.2 compares nested maps of list items strictly, so the
+  # hostPath must be given in full (path and type); a partial hostPath never
+  # matches. The DirectoryOrCreate variant guards against a fix that changes
+  # the type but keeps a hostPath volume under the read-only /usr.
+  - it: declares no host path under /usr
+    template: templates/hypervisors-kvm-daemonset.yaml
+    values:
+      - sci-sysext-values.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: usr-share-qemu
+            hostPath:
+              path: /usr/share/qemu
+              type: Directory
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: usr-share-qemu
+            hostPath:
+              path: /usr/share/qemu
+              type: DirectoryOrCreate
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: usr-share-qemu
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            mountPath: /usr/share/qemu
+          any: true
+
+  - it: creates /var/lib/libvirt on a fresh node instead of requiring it
+    template: templates/hypervisors-kvm-daemonset.yaml
+    values:
+      - sci-sysext-values.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: libvirt
+            hostPath:
+              path: /var/lib/libvirt
+              type: DirectoryOrCreate
+          any: true
+
+  - it: keeps the host libvirt state mount read-only in the compute container
+    template: templates/hypervisors-kvm-daemonset.yaml
+    values:
+      - sci-sysext-values.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: libvirt
+            mountPath: /var/lib/libvirt
+            readOnly: true
+          any: true
+
+  - it: keeps the init chain unchanged in release mode
+    template: templates/hypervisors-kvm-daemonset.yaml
+    values:
+      - sci-sysext-values.yaml
+    set:
+      defaults.hypervisor.kvm.instance_nfs_share: "nfs.example.com:/exports/nova"
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: kubernetes-entrypoint
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: activate-sci-sysext
+      - equal:
+          path: spec.template.spec.initContainers[2].name
+          value: nova-compute-init
+      - equal:
+          path: spec.template.spec.initContainers[3].name
+          value: setup-nfs
+
+  - it: keeps the init chain unchanged in trust mode
+    template: templates/hypervisors-kvm-daemonset.yaml
+    set:
+      defaults.hypervisor.kvm.instance_nfs_share: "nfs.example.com:/exports/nova"
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: kubernetes-entrypoint
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: nova-compute-init
+      - equal:
+          path: spec.template.spec.initContainers[2].name
+          value: setup-nfs

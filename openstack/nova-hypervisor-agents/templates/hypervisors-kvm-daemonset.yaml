@@ -205,8 +205,9 @@ spec:
             name: host
           - mountPath: /var/lib/nova/.ssh
             name: nova-ssh
-          - mountPath: /usr/share/qemu
-            name: usr-share-qemu
+          # No qemu share mount: host QEMU/libvirtd run outside this container
+          # and nothing in this chart reads it. kubelet sets up volumes before init
+          # containers, so the read-only /usr lacks that dir on a fresh node.
           - mountPath: /etc/sudoers.d/nova
             name: sudoers-etc
             subPath: nova
@@ -225,10 +226,13 @@ spec:
         hostPath:
           path: /var/lib/nova/.ssh
           type: DirectoryOrCreate
+      # DirectoryOrCreate: kubelet must create the libvirt state directory on a
+      # fresh node, because this pod's activate-sci-sysext init container merges
+      # the SCI libvirt extension only after volume setup.
       - name: libvirt
         hostPath:
           path: /var/lib/libvirt
-          type: Directory
+          type: DirectoryOrCreate
       - name: run
         hostPath:
           path: /run
@@ -236,10 +240,6 @@ spec:
       - name: host
         hostPath:
           path: /
-          type: Directory
-      - name: usr-share-qemu
-        hostPath:
-          path: /usr/share/qemu
           type: Directory
       - name: mnt
         hostPath:
