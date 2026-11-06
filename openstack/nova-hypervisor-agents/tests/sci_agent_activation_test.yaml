@@ -13,27 +13,27 @@ tests:
     template: templates/hypervisors-kvm-daemonset.yaml
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[1].name
+          path: spec.template.spec.initContainers[0].name
           value: activate-sci-sysext
       - equal:
-          path: spec.template.spec.initContainers[1].image
+          path: spec.template.spec.initContainers[0].image
           value: myRegistry/loci-nova:latest
       - equal:
-          path: spec.template.spec.initContainers[1].command
+          path: spec.template.spec.initContainers[0].command
           value: [bash, /container.init/activate-sci-sysext]
       - contains:
-          path: spec.template.spec.initContainers[1].volumeMounts
+          path: spec.template.spec.initContainers[0].volumeMounts
           content:
             name: bin
             mountPath: /container.init
             readOnly: true
       - contains:
-          path: spec.template.spec.initContainers[1].env
+          path: spec.template.spec.initContainers[0].env
           content:
             name: SCI_EXTENSIONS
             value: sci-10-base sci-20-compute sci-22-storage sci-40-libvirt sci-50-virt-ch sci-51-virt-qemu
       - contains:
-          path: spec.template.spec.initContainers[1].env
+          path: spec.template.spec.initContainers[0].env
           content:
             name: SCI_AGENT
             value: nova-compute-kvm

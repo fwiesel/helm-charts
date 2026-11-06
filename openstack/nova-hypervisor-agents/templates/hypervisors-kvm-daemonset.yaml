@@ -64,22 +64,11 @@ spec:
           - {{ include "nova.helpers.cell_rabbitmq_host" (tuple $ $activeCell) }}
       {{- end }}
       initContainers:
-      - name: kubernetes-entrypoint
-        image: {{ .Values.global.ghcrIoMirror }}/sapcc/kubernetes-entrypoint:{{ .Values.imageVersionKubernetesEntrypoint }}
-        command:
-        - kubernetes-entrypoint
-        env:
-        - name: COMMAND
-          value: "true"
-        - name: POD_NAME
-          valueFrom: {fieldRef: {fieldPath: metadata.name}}
-        - name: NAMESPACE
-          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
-        - name: NODE_NAME
-          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
-        - name: DEPENDENCY_CUSTOM_RESOURCE
-          value: '[{"apiVersion":"kvm.cloud.sap/v1","kind":"Hypervisor","name":"$(NODE_NAME)","fields":[{"key":".status.conditions[?(@.type==\"TLSCertificateInstalled\")].status","value":"True"}]}]'
       {{- if include "sciSysext.enabled" . }}
+      # Activation must precede the entrypoint: the entrypoint waits for the
+      # host's Hypervisor/TLSCertificateInstalled condition, which needs a host
+      # libvirtd that only exists after this init merges the sysext. Activation needs only its
+      # own mounts and the host PID 1.
       - name: activate-sci-sysext
         image: {{ required ".Values.global.registry is missing" .Values.global.registry }}/{{ .Values.imageName }}:{{ .Values.imageVersion | required "Please set imageVersion" }}
         imagePullPolicy: IfNotPresent
@@ -109,6 +98,21 @@ spec:
             mountPath: /host
             mountPropagation: HostToContainer
       {{- end }}
+      - name: kubernetes-entrypoint
+        image: {{ .Values.global.ghcrIoMirror }}/sapcc/kubernetes-entrypoint:{{ .Values.imageVersionKubernetesEntrypoint }}
+        command:
+        - kubernetes-entrypoint
+        env:
+        - name: COMMAND
+          value: "true"
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        - name: DEPENDENCY_CUSTOM_RESOURCE
+          value: '[{"apiVersion":"kvm.cloud.sap/v1","kind":"Hypervisor","name":"$(NODE_NAME)","fields":[{"key":".status.conditions[?(@.type==\"TLSCertificateInstalled\")].status","value":"True"}]}]'
       - name: nova-compute-init
         image: {{ required ".Values.global.registry is missing" .Values.global.registry }}/{{ .Values.imageName }}:{{ .Values.imageVersion | required "Please set imageVersion similar" }}
         command: ["/container.init/nova-compute-init"]

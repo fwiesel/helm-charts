@@ -65,20 +65,20 @@ tests:
       - failedTemplate:
           errorPattern: "invalid extension name"
 
-  - it: renders activation between kubernetes-entrypoint and nova-compute-init
+  - it: renders activation before the entrypoint that waits for the host certificate condition
     template: templates/hypervisors-kvm-daemonset.yaml
     values:
       - sci-sysext-values.yaml
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].name
-          value: kubernetes-entrypoint
-      - equal:
-          path: spec.template.spec.initContainers[1].name
           value: activate-sci-sysext
       - equal:
-          path: spec.template.spec.initContainers[1].image
+          path: spec.template.spec.initContainers[0].image
           value: myRegistry/loci-nova:latest
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: kubernetes-entrypoint
       - equal:
           path: spec.template.spec.initContainers[2].name
           value: nova-compute-init
@@ -89,43 +89,43 @@ tests:
       - sci-sysext-values.yaml
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[1].name
+          path: spec.template.spec.initContainers[0].name
           value: activate-sci-sysext
       - contains:
-          path: spec.template.spec.initContainers[1].env
+          path: spec.template.spec.initContainers[0].env
           content:
             name: HOST_ROOT
             value: /host
       - contains:
-          path: spec.template.spec.initContainers[1].env
+          path: spec.template.spec.initContainers[0].env
           content:
             name: SCI_RELEASE_URL
             value: "https://github.com/gardenlinux/gardenlinux-sci/releases/download/2150.9.0-g00a1df9"
       - contains:
-          path: spec.template.spec.initContainers[1].env
+          path: spec.template.spec.initContainers[0].env
           content:
             name: SCI_SUMS_DIGEST
             value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
       - equal:
-          path: spec.template.spec.initContainers[1].env[4].name
+          path: spec.template.spec.initContainers[0].env[4].name
           value: SCI_EXTENSIONS
       - equal:
-          path: spec.template.spec.initContainers[1].env[4].value
+          path: spec.template.spec.initContainers[0].env[4].value
           value: "sci-10-base sci-20-compute sci-22-storage sci-40-libvirt sci-50-virt-ch sci-51-virt-qemu"
       - matchRegex:
-          path: spec.template.spec.initContainers[1].env[3].value
+          path: spec.template.spec.initContainers[0].env[3].value
           pattern: "BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAK0123456789abcdef\n-----END PUBLIC KEY-----"
       - equal:
-          path: spec.template.spec.initContainers[1].env[5].name
+          path: spec.template.spec.initContainers[0].env[5].name
           value: SCI_DEADLINE
       - equal:
-          path: spec.template.spec.initContainers[1].env[5].value
+          path: spec.template.spec.initContainers[0].env[5].value
           value: "900"
       - equal:
-          path: spec.template.spec.initContainers[1].imagePullPolicy
+          path: spec.template.spec.initContainers[0].imagePullPolicy
           value: IfNotPresent
       - equal:
-          path: spec.template.spec.initContainers[1].securityContext
+          path: spec.template.spec.initContainers[0].securityContext
           value:
             runAsUser: 0
             privileged: true
@@ -136,7 +136,7 @@ tests:
             appArmorProfile:
               type: Unconfined
       - contains:
-          path: spec.template.spec.initContainers[1].volumeMounts
+          path: spec.template.spec.initContainers[0].volumeMounts
           content:
             name: host-root
             mountPath: /host
@@ -161,10 +161,10 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].name
-          value: kubernetes-entrypoint
+          value: activate-sci-sysext
       - equal:
           path: spec.template.spec.initContainers[1].name
-          value: activate-sci-sysext
+          value: kubernetes-entrypoint
       - equal:
           path: spec.template.spec.initContainers[2].name
           value: nova-compute-init

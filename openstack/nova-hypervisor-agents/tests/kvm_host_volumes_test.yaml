@@ -76,7 +76,7 @@ tests:
             readOnly: true
           any: true
 
-  - it: keeps the init chain unchanged in release mode
+  - it: keeps the release-mode init chain activation-first
     template: templates/hypervisors-kvm-daemonset.yaml
     values:
       - sci-sysext-values.yaml
@@ -85,16 +85,32 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].name
-          value: kubernetes-entrypoint
+          value: activate-sci-sysext
       - equal:
           path: spec.template.spec.initContainers[1].name
-          value: activate-sci-sysext
+          value: kubernetes-entrypoint
       - equal:
           path: spec.template.spec.initContainers[2].name
           value: nova-compute-init
       - equal:
           path: spec.template.spec.initContainers[3].name
           value: setup-nfs
+
+  # The entrypoint waits on the Hypervisor TLSCertificateInstalled condition,
+  # which only becomes True once libvirtd exists on the host. On SCI workers
+  # that comes from the sysext merge in activate-sci-sysext, so activation must
+  # run first or a fresh worker deadlocks in Init:0/4.
+  - it: activation runs before the entrypoint that waits for the host TLS condition
+    template: templates/hypervisors-kvm-daemonset.yaml
+    values:
+      - sci-sysext-values.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: activate-sci-sysext
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: kubernetes-entrypoint
 
   - it: keeps the init chain unchanged in trust mode
     template: templates/hypervisors-kvm-daemonset.yaml
